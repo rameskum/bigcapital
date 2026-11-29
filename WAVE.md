@@ -2,7 +2,7 @@
 
 This fork carries a few small patches on top of an upstream BigCapital release: the invoice PDF looks like a Wave invoice, sales PDFs print line amounts before tax, and the edit forms show the right totals. It also publishes server and webapp images with those patches to Docker Hub.
 
-- `wave-invoice-base` is the upstream release tag, unchanged (now `v0.25.48`).
+- `wave-invoice-base` is the upstream release tag, unchanged (now `v0.25.50`).
 - `wave-invoice` is that tag plus the commits below. It is long-lived: a new upstream release is a rebase.
 
 **Never use GitHub's "Sync fork" on `wave-invoice`.** It merges unreleased upstream `develop`, database migrations included, into the branch, while the images keep the release's version in their tags. Move to a new BigCapital release only by [rebasing onto its tag](#rebase-onto-a-new-upstream-release).
@@ -13,16 +13,18 @@ This fork carries a few small patches on top of an upstream BigCapital release: 
 
 `shared/pdf-templates`, the React templates the server renders to HTML and Gotenberg prints to PDF:
 
-1. **Notes keep their line breaks** (`PaperTemplate.tsx`): the notes and terms block gets `white-space: pre-line`, so a multi-line note prints one line per line instead of running together. This applies to every document that has notes: invoices, estimates, receipts and credit notes.
-2. **Wave layout for the invoice** (`InvoicePaperTemplate.tsx`), top to bottom:
-   - A header band: the logo on the left, `INVOICE` over the company block on the right.
-   - A full-width rule.
-   - Bill To on the left, the invoice details box on the right (number, date, payment due, a shaded Amount Due row).
-   - The items table, with a header band in the template's primary colour across the full page width.
-   - The totals, then the notes.
-   - A 28px side margin (Wave's 21.5pt) instead of 30px, and a solid top bar in place of the inset shadow, which left a hairline down both edges of the page.
+**Wave layout for the invoice** (`InvoicePaperTemplate.tsx`), top to bottom:
 
-   Estimates, receipts and credit notes keep the stock layout.
+- A header band: the logo on the left, `INVOICE` over the company block on the right.
+- A full-width rule.
+- Bill To on the left, the invoice details box on the right (number, date, payment due, a shaded Amount Due row).
+- The items table, with a header band in the template's primary colour across the full page width.
+- The totals, then the notes.
+- A 28px side margin (Wave's 21.5pt) instead of 30px, and a solid top bar in place of the inset shadow, which left a hairline down both edges of the page.
+
+Estimates, receipts and credit notes keep the stock layout.
+
+Notes and terms keep their line breaks on every document. That was a fork patch until upstream released it in `v0.25.49` ([upstream PR 1754](https://github.com/bigcapitalhq/bigcapital/pull/1754)).
 
 The webapp bundles the same templates for the preview on the invoice customization screen, so the fork's webapp image shows the Wave layout there too. The PDF that is downloaded, printed or emailed comes from the server.
 
@@ -43,7 +45,7 @@ The commits that add this file and `.github/workflows/publish-wave-image.yml` ar
 ## Rebase onto a new upstream release
 
 ```sh
-OLD=v0.25.48 NEW=vX.Y.Z
+OLD=v0.25.50 NEW=vX.Y.Z
 git fetch upstream tag "$NEW"
 git push origin "$NEW"                          # the workflow names the image after this tag
 git rebase --onto "$NEW" "$OLD" wave-invoice    # replay the fork's commits; fix any conflicts
@@ -67,7 +69,7 @@ Open `invoice.html` in a browser. It should show the Wave layout described above
 
 The images are `<DOCKERHUB_USERNAME>/bigcapital-server` and `<DOCKERHUB_USERNAME>/bigcapital-webapp`, each with two tags per build:
 
-- `<upstream-version>-wave`, for example `v0.25.48-wave`. This tag moves to the latest build of that release.
+- `<upstream-version>-wave`, for example `v0.25.50-wave`. This tag moves to the latest build of that release.
 - `<upstream-version>-wave-<shortsha>`, which names one commit of `wave-invoice` and never moves.
 
 Deployments should pin the digest, and take the server and webapp from the same commit.
