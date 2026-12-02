@@ -1,10 +1,24 @@
 // @ts-nocheck
 import { lazy } from 'react';
 import intl from 'react-intl-universal';
+import {
+  AbilitySubject,
+  BudgetAction,
+  BUDGET_VIEW_PERMISSION,
+  BUDGET_VS_ACTUAL_PERMISSION,
+} from '@/constants/abilityOption';
 import { Features } from '@/constants/features';
 import { RESOURCES_TYPES } from '@/constants/resourcesTypes';
 
-export const getDashboardRoutes = () => [
+// The dashboard routes are built once and cached so the `React.lazy`
+// component references stay stable across renders. Building them on every
+// call (plain factory) recreates each lazy component type, which makes React
+// unmount and remount the matched page on any re-render — e.g. query-string
+// only navigations such as bank transactions tab switches.
+let cachedDashboardRoutes: ReturnType<typeof buildDashboardRoutes> | null =
+  null;
+
+const buildDashboardRoutes = () => [
   // Accounts.
   {
     path: '/accounts/import',
@@ -92,7 +106,12 @@ export const getDashboardRoutes = () => [
     pageTitle: intl.get('budget.form.edit_title'),
     backLink: true,
     exact: true,
+    sidebarExpand: false,
     feature: Features.Budgeting,
+    permissions: [
+      BUDGET_VIEW_PERMISSION,
+      { ability: BudgetAction.Edit, subject: AbilitySubject.Budget },
+    ],
   },
   {
     path: `/budgets/new`,
@@ -105,7 +124,29 @@ export const getDashboardRoutes = () => [
     pageTitle: intl.get('budget.form.new_title'),
     backLink: true,
     exact: true,
+    sidebarExpand: false,
     feature: Features.Budgeting,
+    permissions: [
+      BUDGET_VIEW_PERMISSION,
+      { ability: BudgetAction.Create, subject: AbilitySubject.Budget },
+    ],
+  },
+  {
+    path: `/budgets/:id`,
+    component: lazy(() =>
+      import('@/containers/Budgets/BudgetDetails/BudgetDetailsPage').then(
+        (m) => ({
+          default: m.BudgetDetailsPage,
+        }),
+      ),
+    ),
+    breadcrumb: intl.get('budget.form.details'),
+    pageTitle: intl.get('budget.form.details'),
+    backLink: true,
+    exact: true,
+    sidebarExpand: false,
+    feature: Features.Budgeting,
+    permissions: [BUDGET_VIEW_PERMISSION],
   },
   {
     path: `/budgets`,
@@ -117,6 +158,7 @@ export const getDashboardRoutes = () => [
     breadcrumb: intl.get('budgets'),
     pageTitle: intl.get('budgets'),
     feature: Features.Budgeting,
+    permissions: [BUDGET_VIEW_PERMISSION],
   },
   {
     path: `/item/categories/import`,
@@ -570,6 +612,7 @@ export const getDashboardRoutes = () => [
     backLink: true,
     sidebarExpand: false,
     feature: Features.Budgeting,
+    permissions: [BUDGET_VIEW_PERMISSION, BUDGET_VS_ACTUAL_PERMISSION],
   },
   {
     path: '/financial-reports',
@@ -1461,3 +1504,10 @@ export const getDashboardRoutes = () => [
     breadcrumb: intl.get('homepage'),
   },
 ];
+
+export const getDashboardRoutes = () => {
+  if (!cachedDashboardRoutes) {
+    cachedDashboardRoutes = buildDashboardRoutes();
+  }
+  return cachedDashboardRoutes;
+};

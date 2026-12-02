@@ -1,12 +1,17 @@
-import { Classes, Intent, Menu, MenuItem } from '@blueprintjs/core';
+import { Classes, Intent, Menu, MenuItem, Tag } from '@blueprintjs/core';
 import { createColumnHelper } from '@tanstack/react-table';
 import React from 'react';
 import intl from 'react-intl-universal';
+import { BUDGET_TYPES } from '../constants';
 import type { Budget } from '@bigcapital/sdk-ts';
 import type { BP_TableFeatures } from '@bigcapitalhq/blueprintjs-react-table';
-import { Can, Icon } from '@/components';
+import { Can, Group, Icon } from '@/components';
 import { MoneyDisplay } from '@/components/Money/MoneyDisplay';
-import { AbilitySubject, BudgetAction } from '@/constants/abilityOption';
+import {
+  AbilitySubject,
+  BudgetAction,
+  ReportsAction,
+} from '@/constants/abilityOption';
 import { safeCallback } from '@/utils';
 
 /**
@@ -19,6 +24,8 @@ export type BudgetTableRow = Budget & {
 interface BudgetActionsMenuPayload {
   onDelete: (budget: BudgetTableRow) => void;
   onViewDetails: (budget: BudgetTableRow) => void;
+  onEdit: (budget: BudgetTableRow) => void;
+  onRunBudgetReport: (budget: BudgetTableRow) => void;
 }
 
 interface BudgetActionsMenuProps {
@@ -31,15 +38,29 @@ interface BudgetActionsMenuProps {
  */
 export function BudgetActionsMenu({
   row: { original },
-  payload: { onDelete, onViewDetails },
+  payload: { onDelete, onViewDetails, onEdit, onRunBudgetReport },
 }: BudgetActionsMenuProps) {
   return (
     <Menu>
+      <Can I={BudgetAction.View} a={AbilitySubject.Budget}>
+        <MenuItem
+          icon={<Icon icon="eye" iconSize={16} />}
+          text={intl.get('budget.view')}
+          onClick={safeCallback(onViewDetails, original)}
+        />
+      </Can>
       <Can I={BudgetAction.Edit} a={AbilitySubject.Budget}>
         <MenuItem
-          icon={<Icon icon="edit" iconSize={16} />}
+          icon={<Icon icon="pen" iconSize={16} />}
           text={intl.get('budget.edit')}
-          onClick={safeCallback(onViewDetails, original)}
+          onClick={safeCallback(onEdit, original)}
+        />
+      </Can>
+      <Can I={ReportsAction.READ_BUDGET_VS_ACTUAL} a={AbilitySubject.Report}>
+        <MenuItem
+          icon={<Icon icon="analytics" iconSize={16} />}
+          text={intl.get('budget_vs_actual_report')}
+          onClick={safeCallback(onRunBudgetReport, original)}
         />
       </Can>
       <Can I={BudgetAction.Delete} a={AbilitySubject.Budget}>
@@ -67,6 +88,27 @@ export function useBudgetsTableColumns() {
           id: 'name',
           header: intl.get('budget.col_name'),
           size: 220,
+        }),
+        column.accessor('budgetType', {
+          header: intl.get('budget.col_type'),
+          size: 100,
+          enableSorting: false,
+          cell: ({ getValue }) => {
+            const budgetType = getValue();
+            const types = budgetType
+              ? [BUDGET_TYPES[budgetType]]
+              : Object.values(BUDGET_TYPES);
+
+            return (
+              <Group spacing={4}>
+                {types.map(({ label, tag }) => (
+                  <Tag key={tag} minimal title={intl.get(label)}>
+                    {tag}
+                  </Tag>
+                ))}
+              </Group>
+            );
+          },
         }),
         column.accessor(
           (budget) => `${budget.formattedFromDate} – ${budget.formattedToDate}`,

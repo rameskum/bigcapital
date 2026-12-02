@@ -1,6 +1,7 @@
 import type {
-  Account,
   Budget,
+  BudgetAccountsResponse,
+  BudgetType,
   CreateBudgetBody,
   EditBudgetBody,
 } from '@bigcapital/sdk-ts';
@@ -20,23 +21,12 @@ export interface BudgetPeriod {
   date: string;
 }
 
-export interface BudgetAccountRow {
-  [key: string]: unknown;
-  id: number;
-  code: string;
-  name: string;
-  accountType: string;
-  accountTypeLabel: string;
-  rootType: string;
-  isBalanceSheet: boolean;
-}
-
 export interface BudgetFormValues {
   name: string;
   description: string;
   fromDate: Date | null;
   toDate: Date | null;
-  includeBalanceSheetAccounts: boolean;
+  budgetType: BudgetType | null;
   /**
    * Flat map of entry amounts keyed by `${accountId}_${periodKey}`.
    */
@@ -50,8 +40,7 @@ export interface BudgetFormSubmitPayload {
 export interface BudgetFormContextValue {
   budgetId?: number;
   budget: Budget | undefined;
-  accounts: Account[];
-  accountRows: BudgetAccountRow[];
+  accountTrees: BudgetAccountsResponse | undefined;
   fiscalYear?: string;
   isNewMode: boolean;
   isFormLoading: boolean;

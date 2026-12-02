@@ -3375,6 +3375,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budgets/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retrieves the budget entries prefilled from previous actuals. */
+        get: operations["BudgetsController_getBudgetPrefill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/budgets/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retrieves accounts grouped for the budget form. */
+        get: operations["BudgetsController_getBudgetAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes": {
         parameters: {
             query?: never;
@@ -4254,6 +4288,23 @@ export interface paths {
         put?: never;
         /** Create a new bank rule. */
         post: operations["BankRulesController_createBankRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/banking/rules/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Updates the matching priority of bank rules. */
+        put: operations["BankRulesController_reorderBankRules"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13920,6 +13971,11 @@ export interface components {
              */
             name: string;
             /**
+             * @description Budget type. Null for legacy budgets with both account groups.
+             * @enum {string|null}
+             */
+            budgetType: "balance_sheet" | "profit_and_loss" | null;
+            /**
              * @description Budget description
              * @example The annual budget of the organization
              */
@@ -13954,6 +14010,42 @@ export interface components {
             /** @description Budget entries */
             entries: components["schemas"]["BudgetEntryResponseDto"][];
         };
+        BudgetPrefillEntryResponseDto: {
+            /**
+             * @description Account ID
+             * @example 1
+             */
+            accountId: number;
+            /**
+             * @description Target budget month date (the first day of the month)
+             * @example 2024-01-01
+             */
+            date: string;
+            /**
+             * @description Actual amount
+             * @example 1000
+             */
+            amount: number;
+        };
+        BudgetPrefillResponseDto: {
+            /**
+             * @description The year the actual amounts were sourced from
+             * @example 2023
+             */
+            sourceYear: number;
+            /**
+             * @description Budget start date
+             * @example 2024-01-01
+             */
+            fromDate: string;
+            /**
+             * @description Budget end date
+             * @example 2024-12-31
+             */
+            toDate: string;
+            /** @description The budget entries prefilled from the actual amounts */
+            entries: components["schemas"]["BudgetPrefillEntryResponseDto"][];
+        };
         BudgetEntryDto: {
             /** @description Account ID */
             accountId: number;
@@ -13973,6 +14065,11 @@ export interface components {
             toDate: Record<string, never>;
             /** @description Budget entries */
             entries: components["schemas"]["BudgetEntryDto"][];
+            /**
+             * @default profit_and_loss
+             * @enum {string}
+             */
+            budgetType: "balance_sheet" | "profit_and_loss";
         };
         EditBudgetDto: {
             /** @description Budget name */
@@ -13996,6 +14093,25 @@ export interface components {
              *     ]
              */
             ids: number[];
+        };
+        BudgetAccountDto: {
+            id: number;
+            code: string;
+            accountTypeLabel: string;
+            rootType: string;
+        };
+        BudgetAccountTreeRowDto: {
+            /** @example account:12 */
+            id: string;
+            name: string;
+            account?: components["schemas"]["BudgetAccountDto"];
+            children: components["schemas"]["BudgetAccountTreeRowDto"][];
+        };
+        BudgetAccountsResponseDto: {
+            balanceSheet: components["schemas"]["BudgetAccountTreeRowDto"][];
+            profitAndLoss: components["schemas"]["BudgetAccountTreeRowDto"][];
+            /** @description Accounts available only to legacy mixed budgets. */
+            unclassifiedAccounts: components["schemas"]["BudgetAccountTreeRowDto"][];
         };
         CreditNoteHtmlContentResponseDto: {
             /**
@@ -16402,7 +16518,7 @@ export interface components {
              * @description The order of the bank rule
              * @example 1
              */
-            order: number;
+            order?: number;
             /**
              * @description The account ID to apply the rule if
              * @example 1
@@ -16450,6 +16566,17 @@ export interface components {
              */
             assignMemo: string;
         };
+        ReorderBankRulesDto: {
+            /**
+             * @description All bank rule IDs in descending priority.
+             * @example [
+             *       3,
+             *       1,
+             *       2
+             *     ]
+             */
+            ruleIds: number[];
+        };
         EditBankRuleDto: {
             /**
              * @description The name of the bank rule
@@ -16460,7 +16587,7 @@ export interface components {
              * @description The order of the bank rule
              * @example 1
              */
-            order: number;
+            order?: number;
             /**
              * @description The account ID to apply the rule if
              * @example 1
@@ -16742,6 +16869,14 @@ export interface components {
             /** @description Last update date */
             updatedAt: string;
         };
+        BankReconciliationsPaginationDto: {
+            /** @example 42 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            pageSize: number;
+        };
         BankReconciliationListMetaDto: {
             accountId: number;
             accountName: string;
@@ -16764,6 +16899,7 @@ export interface components {
         };
         BankReconciliationsListResponseDto: {
             data: components["schemas"]["BankReconciliationResponseDto"][];
+            pagination: components["schemas"]["BankReconciliationsPaginationDto"];
             meta: components["schemas"]["BankReconciliationListMetaDto"];
         };
         CreateBankReconciliationDto: {
@@ -19128,25 +19264,25 @@ export interface components {
              */
             formattedActual: string;
             /**
-             * @description Variance amount (actual - budget)
+             * @description Difference amount (actual - budget)
              * @example 9000
              */
-            variance: number;
+            difference: number;
             /**
-             * @description Formatted variance amount
+             * @description Formatted difference amount
              * @example $9,000.00
              */
-            formattedVariance: string;
+            formattedDifference: string;
             /**
-             * @description Variance percentage of the budget
+             * @description Difference percentage of the budget
              * @example 0.06
              */
-            percentage: number;
+            differencePercentage: number;
             /**
-             * @description Formatted variance percentage
+             * @description Formatted difference percentage
              * @example %6.00
              */
-            formattedPercentage: string;
+            formattedDifferencePercentage: string;
         };
         BudgetVsActualAccountRowDto: {
             /**
@@ -19174,6 +19310,22 @@ export interface components {
             /** @description Total cell */
             total: components["schemas"]["BudgetVsActualCellDto"];
         };
+        BudgetVsActualStatementRowDto: {
+            /** @description Statement row identifier */
+            id: string;
+            /** @description Statement row label */
+            name: string;
+            /** @enum {string} */
+            nodeType: "ACCOUNT" | "SECTION" | "TOTAL";
+            /** @description Account ID for account rows */
+            accountId?: number;
+            /** @description Period cells */
+            cells: components["schemas"]["BudgetVsActualCellDto"][];
+            /** @description Total cell */
+            total: components["schemas"]["BudgetVsActualCellDto"];
+            /** @description Child statement rows */
+            children?: components["schemas"]["BudgetVsActualStatementRowDto"][];
+        };
         BudgetVsActualReportDataDto: {
             /** @description The report date periods */
             periods: components["schemas"]["BudgetVsActualPeriodDto"][];
@@ -19181,6 +19333,8 @@ export interface components {
             accounts: components["schemas"]["BudgetVsActualAccountRowDto"][];
             /** @description The report totals */
             totals?: Record<string, never>;
+            /** @description Statement hierarchy for Profit & Loss and Balance Sheet budgets */
+            rows?: components["schemas"]["BudgetVsActualStatementRowDto"][];
         };
         BudgetVsActualResponseDto: {
             /** @description The report data */
@@ -19192,7 +19346,7 @@ export interface components {
         };
         BudgetVsActualTableResponseDto: {
             /** @description The report table columns and rows */
-            table: Record<string, never>;
+            table: components["schemas"]["FinancialTableDataDto"];
             /** @description The report query */
             query?: Record<string, never>;
             /** @description The report meta */
@@ -28628,6 +28782,73 @@ export interface operations {
             };
         };
     };
+    BudgetsController_getBudgetPrefill: {
+        parameters: {
+            query: {
+                /** @description Budget start date */
+                fromDate: string;
+                /** @description Budget end date */
+                toDate: string;
+                /** @description The year to source the actual amounts from. Defaults to the year before the budget start date. */
+                sourceYear?: number;
+                budgetType?: "balance_sheet" | "profit_and_loss";
+            };
+            header: {
+                /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
+                Authorization: string;
+                /** @description Required if Authorization is a JWT token. The organization ID to operate within. */
+                "organization-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prefilled budget entries have been successfully retrieved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPrefillResponseDto"];
+                };
+            };
+        };
+    };
+    BudgetsController_getBudgetAccounts: {
+        parameters: {
+            query?: {
+                /** @description Budget ID used to retain inactive accounts with saved entries. */
+                budgetId?: number;
+            };
+            header: {
+                /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
+                Authorization: string;
+                /** @description Required if Authorization is a JWT token. The organization ID to operate within. */
+                "organization-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetAccountsResponseDto"];
+                };
+            };
+            /** @description The budget was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CreditNotesController_getCreditNotes: {
         parameters: {
             query?: {
@@ -30662,6 +30883,40 @@ export interface operations {
             };
         };
     };
+    BankRulesController_reorderBankRules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
+                Authorization: string;
+                /** @description Required if Authorization is a JWT token. The organization ID to operate within. */
+                "organization-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderBankRulesDto"];
+            };
+        };
+        responses: {
+            /** @description The bank rule order was saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The list of bank rules changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     BankRulesController_getBankRule: {
         parameters: {
             query?: never;
@@ -30979,6 +31234,14 @@ export interface operations {
             query: {
                 /** @description Bank account ID */
                 accountId: number;
+                /** @description Page number (1-based), enables pagination */
+                page?: number;
+                /** @description Number of items per page, enables pagination */
+                pageSize?: number;
+                /** @description Column to sort by */
+                columnSortBy?: "reconciled_at" | "period" | "ending_balance" | "status";
+                /** @description Sort order (asc/desc) */
+                sortOrder?: "asc" | "desc";
             };
             header: {
                 /** @description Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token. */
@@ -36756,8 +37019,14 @@ export interface operations {
                 toDate?: string;
                 /** @description How to display the report columns */
                 displayColumnsBy?: "month" | "quarter" | "year";
-                /** @description Array of account IDs to include */
-                accountsIds?: string[];
+                /** @description Whether to display the difference amount column */
+                showDifference?: boolean;
+                /** @description Whether to display the difference percentage column */
+                showDifferencePercentage?: boolean;
+                /** @description Include accounts in the selected budget */
+                budgetAccounts?: boolean;
+                /** @description Include accounts with actual transactions. When both account filters are true, include accounts that match either filter. */
+                noneTransactions?: boolean;
                 /** @description Number formatting options (serialized as bracket notation, e.g. numberFormat[precision]=2) */
                 numberFormat?: components["schemas"]["NumberFormatQueryDto"];
             };
@@ -36808,10 +37077,10 @@ export interface operations {
                      *                 "formattedBudget": "$150,000.00",
                      *                 "actual": 159000,
                      *                 "formattedActual": "$159,000.00",
-                     *                 "variance": 9000,
-                     *                 "formattedVariance": "$9,000.00",
-                     *                 "percentage": 0.06,
-                     *                 "formattedPercentage": "%6.00"
+                     *                 "difference": 9000,
+                     *                 "formattedDifference": "$9,000.00",
+                     *                 "differencePercentage": 0.06,
+                     *                 "formattedDifferencePercentage": "%6.00"
                      *               }
                      *             ],
                      *             "total": {
@@ -36819,10 +37088,10 @@ export interface operations {
                      *               "formattedBudget": "$150,000.00",
                      *               "actual": 159000,
                      *               "formattedActual": "$159,000.00",
-                     *               "variance": 9000,
-                     *               "formattedVariance": "$9,000.00",
-                     *               "percentage": 0.06,
-                     *               "formattedPercentage": "%6.00"
+                     *               "difference": 9000,
+                     *               "formattedDifference": "$9,000.00",
+                     *               "differencePercentage": 0.06,
+                     *               "formattedDifferencePercentage": "%6.00"
                      *             }
                      *           }
                      *         ],
@@ -36833,10 +37102,10 @@ export interface operations {
                      *             "formattedBudget": "$150,000.00",
                      *             "actual": 159000,
                      *             "formattedActual": "$159,000.00",
-                     *             "variance": 9000,
-                     *             "formattedVariance": "$9,000.00",
-                     *             "percentage": 0.06,
-                     *             "formattedPercentage": "%6.00"
+                     *             "difference": 9000,
+                     *             "formattedDifference": "$9,000.00",
+                     *             "differencePercentage": 0.06,
+                     *             "formattedDifferencePercentage": "%6.00"
                      *           }
                      *         }
                      *       },
@@ -36844,7 +37113,9 @@ export interface operations {
                      *         "budgetId": 1,
                      *         "fromDate": "2024-01-01",
                      *         "toDate": "2024-12-31",
-                     *         "displayColumnsBy": "month"
+                     *         "displayColumnsBy": "month",
+                     *         "showDifference": true,
+                     *         "showDifferencePercentage": true
                      *       },
                      *       "meta": {
                      *         "organizationName": "Bigcapital, Inc.",

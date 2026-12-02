@@ -1,7 +1,15 @@
 import moment from 'moment';
-import type { BudgetAccountRow, BudgetFormValues, BudgetPeriod } from './types';
-import type { Account, Budget, BudgetPrefillEntry } from '@bigcapital/sdk-ts';
-import { ACCOUNT_TYPES, ACCOUNT_ROOT_TYPE } from '@/constants/accountTypes';
+import type { BudgetFormValues, BudgetPeriod } from './types';
+import type {
+  Budget,
+  BudgetAccount,
+  BudgetAccountsResponse,
+  BudgetAccountTreeRow,
+  BudgetPrefillEntry,
+  BudgetType,
+  EditBudgetBody,
+} from '@bigcapital/sdk-ts';
+import { ACCOUNT_ROOT_TYPE } from '@/constants/accountTypes';
 
 const FISCAL_YEAR_MONTHS = [
   'january',
@@ -46,58 +54,33 @@ export function parseEntryFieldKey(
   return [accountId, periodKey];
 }
 
-/**
- * Retrieves the account root type from the account type key.
- */
-export function getAccountRootType(accountType: string): string {
-  return ACCOUNT_TYPES.find((type) => type.key === accountType)?.rootType ?? '';
+export function getBudgetAccountTree(
+  trees: BudgetAccountsResponse | undefined,
+  budgetType: BudgetType | null,
+): BudgetAccountTreeRow[] {
+  if (!trees) {
+    return [];
+  }
+  if (budgetType === 'balance_sheet') {
+    return trees.balanceSheet;
+  }
+  if (budgetType === 'profit_and_loss') {
+    return trees.profitAndLoss;
+  }
+  return [
+    ...trees.balanceSheet,
+    ...trees.profitAndLoss,
+    ...trees.unclassifiedAccounts,
+  ];
 }
 
-/**
- * Determines whether the given account is a balance sheet account.
- */
-export function isBalanceSheetAccount(account: {
-  accountType: string;
-}): boolean {
-  const rootType = getAccountRootType(account.accountType);
-
-  return (
-    rootType === ACCOUNT_ROOT_TYPE.ASSET ||
-    rootType === ACCOUNT_ROOT_TYPE.LIABILITY ||
-    rootType === ACCOUNT_ROOT_TYPE.EQUITY
-  );
-}
-
-/**
- * Retrieves the budget account rows sorted by account code.
- */
-export function getBudgetAccountRows(accounts: Account[]): BudgetAccountRow[] {
-  return accounts
-    .filter((account) => account.active !== false)
-    .map((account) => ({
-      id: account.id,
-      code: account.code ?? '',
-      name: account.name,
-      accountType: account.accountType,
-      accountTypeLabel: account.accountTypeLabel ?? account.accountType,
-      rootType: getAccountRootType(account.accountType),
-      isBalanceSheet: isBalanceSheetAccount(account),
-    }))
-    .sort((a, b) => {
-      return a.code.localeCompare(b.code, undefined, { numeric: true });
-    });
-}
-
-/**
- * Retrieves the account rows visible in the budget form.
- */
-export function getVisibleBudgetAccounts(
-  accountRows: BudgetAccountRow[],
-  includeBalanceSheetAccounts: boolean,
-): BudgetAccountRow[] {
-  return includeBalanceSheetAccounts
-    ? accountRows
-    : accountRows.filter((account) => !account.isBalanceSheet);
+export function getBudgetAccounts(
+  rows: BudgetAccountTreeRow[],
+): BudgetAccount[] {
+  return rows.flatMap(({ account, children }) => {
+    const descendants = getBudgetAccounts(children);
+    return account ? [account, ...descendants] : descendants;
+  });
 }
 
 /**
@@ -176,7 +159,6 @@ export function getBudgetPeriods(
  */
 export function getBudgetFormInitialValues(
   budget: Budget | undefined,
-  accountRows: BudgetAccountRow[],
   fiscalYear?: string,
 ): BudgetFormValues {
   if (budget) {
@@ -186,20 +168,12 @@ export function getBudgetFormInitialValues(
         String(entry.amount),
       ]),
     );
-    const balanceSheetAccountIds = new Set(
-      accountRows
-        .filter((account) => account.isBalanceSheet)
-        .map((account) => account.id),
-    );
-
     return {
       name: budget.name,
+      budgetType: budget.budgetType,
       description: budget.description ?? '',
       fromDate: moment(budget.fromDate).toDate(),
       toDate: moment(budget.toDate).toDate(),
-      includeBalanceSheetAccounts: budget.entries.some((entry) =>
-        balanceSheetAccountIds.has(entry.accountId),
-      ),
       entries,
     };
   }
@@ -207,10 +181,10 @@ export function getBudgetFormInitialValues(
 
   return {
     name: '',
+    budgetType: 'profit_and_loss',
     description: '',
     fromDate,
     toDate,
-    includeBalanceSheetAccounts: false,
     entries: {},
   };
 }
@@ -224,19 +198,6 @@ export function parseAmount(value: string | number | null | undefined): number {
   }
   const amount = typeof value === 'number' ? value : parseFloat(value);
   return Number.isFinite(amount) ? amount : 0;
-}
-
-/**
- * Sanitizes the amount input while the user is typing.
- */
-export function sanitizeAmountInput(value: string): string {
-  const cleaned = value.replace(/[^\d.]/g, '');
-  const [integer, ...fraction] = cleaned.split('.');
-
-  if (fraction.length === 0) {
-    return integer;
-  }
-  return `${integer}.${fraction.join('').slice(0, 3)}`;
 }
 
 /**
@@ -271,7 +232,7 @@ export function getAccountEntriesTotal(
  */
 export function getBudgetTotals(
   values: BudgetFormValues,
-  accountRows: BudgetAccountRow[],
+  accountRows: BudgetAccount[],
   periods: BudgetPeriod[],
 ): {
   total: number;
@@ -323,7 +284,7 @@ export function getBudgetTotals(
 export function applyPrefillEntries(
   values: BudgetFormValues,
   prefillEntries: BudgetPrefillEntry[],
-  visibleAccounts: BudgetAccountRow[],
+  visibleAccounts: BudgetAccount[],
   periods: BudgetPeriod[],
   adjustmentPercentage: number,
 ): Record<string, string> {
@@ -364,15 +325,9 @@ export function applyPrefillEntries(
  */
 export function transformBudgetFormToRequest(
   values: BudgetFormValues,
-  visibleAccounts: BudgetAccountRow[],
+  visibleAccounts: BudgetAccount[],
   periods: BudgetPeriod[],
-): {
-  name: string;
-  description?: string;
-  fromDate: string;
-  toDate: string;
-  entries: Array<{ accountId: number; date: string; amount: number }>;
-} {
+): EditBudgetBody {
   const accountsIds = new Set(visibleAccounts.map((account) => account.id));
   const periodsMap = new Map(periods.map((period) => [period.key, period]));
 

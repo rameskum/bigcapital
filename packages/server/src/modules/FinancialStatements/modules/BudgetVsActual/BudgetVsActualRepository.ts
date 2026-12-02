@@ -1,23 +1,21 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
+import * as A from 'fp-ts/Array';
+import { pipe } from 'fp-ts/function';
 import * as moment from 'moment';
-import { isEmpty, uniq } from 'lodash';
 import { ModelObject } from 'objection';
-import { flow } from 'fp-ts/function';
+import { ACCOUNT_TYPES } from '@/constants/accounts';
 import { Budget } from '@/modules/Budgets/models/Budget';
 import { BudgetEntry } from '@/modules/Budgets/models/BudgetEntry';
+import { BUDGET_ACCOUNT_ROOT_TYPES } from '@/modules/Budgets/types/Budgets.types';
 import { Account } from '@/modules/Accounts/models/Account.model';
 import { AccountTransaction } from '@/modules/Accounts/models/AccountTransaction.model';
-import { TenancyContext } from '@/modules/Tenancy/TenancyContext.service';
 import { TenantModelProxy } from '@/modules/System/models/TenantBaseModel';
-import { GConstructor } from '@/common/types/Constructor';
-import { FinancialDatePeriods } from '../../common/FinancialDatePeriods';
-import { FinancialSheet } from '../../common/FinancialSheet';
+import { statementTransactionsQuery } from '../../common/statementTransactionsQuery';
 import { IBudgetVsActualQuery } from './BudgetVsActual.types';
+import { resolveBudgetVsActualDateRange } from './utils';
 
 @Injectable({ scope: Scope.TRANSIENT })
-export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
-  class {} as GConstructor<FinancialSheet>,
-) {
+export class BudgetVsActualRepository {
   @Inject(Budget.name)
   public budgetModel: TenantModelProxy<typeof Budget>;
 
@@ -29,9 +27,6 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
 
   @Inject(Account.name)
   public accountModel: TenantModelProxy<typeof Account>;
-
-  @Inject(TenancyContext)
-  public tenancyContext: TenancyContext;
 
   /**
    * The report query.
@@ -48,6 +43,9 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
    */
   public budgetEntries: ModelObject<BudgetEntry>[] = [];
 
+  /** Account IDs included in the selected budget. */
+  public budgetAccountIds: ReadonlySet<number> = new Set();
+
   /**
    * The actual transactions of the report grouped by account and month.
    */
@@ -58,10 +56,7 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
    */
   public accounts: ModelObject<Account>[] = [];
 
-  /**
-   * The report date periods.
-   */
-  public periods: { fromDate: string; toDate: string }[] = [];
+  public statementAccounts: ModelObject<Account>[] = [];
 
   /**
    * Sets the report filter query.
@@ -75,22 +70,26 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
    * Async report repository initialization.
    */
   public asyncInitialize = async (): Promise<void> => {
-    await this.initBaseCurrency();
     await this.initBudget();
     this.initQuery();
     await this.initBudgetEntries();
-    await this.initActualTransactions();
+    await this.initBudgetAccountIds();
+    if (!this.budget.budgetType) {
+      await this.initActualTransactions();
+    }
     await this.initAccounts();
-    this.initPeriods();
   };
 
-  /**
-   * Initialize the base currency.
-   */
-  private initBaseCurrency = async (): Promise<void> => {
-    const metadata = await this.tenancyContext.getTenantMetadata();
+  /** Loads full budget membership when the report filters by budget accounts. */
+  private initBudgetAccountIds = async (): Promise<void> => {
+    const entries = this.query.budgetAccounts
+      ? await this.budgetEntryModel()
+          .query()
+          .where('budgetId', this.budget.id)
+          .distinct('accountId')
+      : this.budgetEntries;
 
-    this.baseCurrency = metadata?.baseCurrency;
+    this.budgetAccountIds = new Set(entries.map(({ accountId }) => accountId));
   };
 
   /**
@@ -104,17 +103,12 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
   };
 
   /**
-   * Initialize the report query defaults from the budget.
+   * Resolve the report dates using the selected budget.
    */
   private initQuery = (): void => {
     this.query = {
       ...this.query,
-      fromDate: moment(this.query.fromDate || this.budget.fromDate).format(
-        'YYYY-MM-DD',
-      ),
-      toDate: moment(this.query.toDate || this.budget.toDate).format(
-        'YYYY-MM-DD',
-      ),
+      ...resolveBudgetVsActualDateRange(this.query, this.budget),
     };
   };
 
@@ -122,7 +116,7 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
    * Initialize the budget entries of the report.
    */
   private initBudgetEntries = async (): Promise<void> => {
-    const query = this.budgetEntryModel()
+    this.budgetEntries = await this.budgetEntryModel()
       .query()
       .where('budgetId', this.budget.id)
       .where(
@@ -136,64 +130,52 @@ export class BudgetVsActualRepository extends flow(FinancialDatePeriods)(
         moment(this.query.toDate).endOf('month').format('YYYY-MM-DD'),
       )
       .withGraphFetched('account');
-
-    if (!isEmpty(this.query.accountsIds)) {
-      query.whereIn('accountId', this.query.accountsIds);
-    }
-    this.budgetEntries = await query;
   };
 
   /**
    * Initialize the actual transactions of the report.
    */
   private initActualTransactions = async (): Promise<void> => {
-    this.actualTransactions = await this.accountTransactionModel()
-      .query()
-      .onBuild((query) => {
-        query.sum('credit as credit');
-        query.sum('debit as debit');
-        query.select(['accountId']);
-        query.groupBy('accountId');
-
-        query.modify('groupByDateFormat', 'month');
-        query.modify('filterDateRange', this.query.fromDate, this.query.toDate);
-        query.withGraphFetched('account');
-
-        if (!isEmpty(this.query.accountsIds)) {
-          query.modify('filterAccounts', this.query.accountsIds);
-        }
-        if (!isEmpty(this.query.branchesIds)) {
-          query.modify('filterByBranches', this.query.branchesIds);
-        }
-      });
+    this.actualTransactions = await statementTransactionsQuery(
+      this.accountTransactionModel,
+      {
+        fromDate: this.query.fromDate,
+        toDate: this.query.toDate,
+        groupBy: 'month',
+        branchesIds: this.query.branchesIds,
+      },
+    );
   };
 
-  /**
-   * Initialize the accounts of the report.
-   */
+  /** Resolves the chart account types allowed under the budget's root account types. */
+  private getStatementAccountTypes = (): string[] | undefined => {
+    const rootTypes = BUDGET_ACCOUNT_ROOT_TYPES[this.budget.budgetType];
+    return rootTypes
+      ? pipe(
+          ACCOUNT_TYPES,
+          A.filter(({ rootType }) => rootTypes.includes(rootType)),
+          A.map(({ key }) => key),
+        )
+      : undefined;
+  };
+
+  /** Loads the chart and indexes the accounts budgeted in typed statements. */
   private initAccounts = async (): Promise<void> => {
-    const accountsIds = uniq([
-      ...this.budgetEntries.map((entry) => entry.accountId),
-      ...this.actualTransactions.map((transaction) => transaction.accountId),
-    ]);
-    if (accountsIds.length === 0) {
-      this.accounts = [];
+    this.statementAccounts = [];
+    const accountsQuery = this.accountModel().query().orderBy('code', 'ASC');
+    const accountTypes = this.getStatementAccountTypes();
+
+    if (!accountTypes) {
+      this.accounts = await accountsQuery;
       return;
     }
-    this.accounts = await this.accountModel()
-      .query()
-      .whereIn('id', accountsIds)
-      .orderBy('code', 'ASC');
-  };
 
-  /**
-   * Initialize the report date periods.
-   */
-  private initPeriods = (): void => {
-    this.periods = this.getDateRanges(
-      this.query.fromDate,
-      this.query.toDate,
-      this.query.displayColumnsBy,
+    this.statementAccounts = await accountsQuery.whereIn(
+      'accountType',
+      accountTypes,
     );
+    this.accounts = A.filter(({ id }: ModelObject<Account>) =>
+      this.budgetAccountIds.has(id),
+    )(this.statementAccounts);
   };
 }

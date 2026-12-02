@@ -13122,6 +13122,144 @@
         ]
       }
     },
+    "/api/budgets/prefill": {
+      "get": {
+        "operationId": "BudgetsController_getBudgetPrefill",
+        "summary": "Retrieves the budget entries prefilled from previous actuals.",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "Bearer bc_1234567890abcdef"
+            }
+          },
+          {
+            "name": "organization-id",
+            "in": "header",
+            "description": "Required if Authorization is a JWT token. The organization ID to operate within.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": true,
+            "in": "query",
+            "description": "Budget start date",
+            "schema": {
+              "example": "2024-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toDate",
+            "required": true,
+            "in": "query",
+            "description": "Budget end date",
+            "schema": {
+              "example": "2024-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sourceYear",
+            "required": false,
+            "in": "query",
+            "description": "The year to source the actual amounts from. Defaults to the year before the budget start date.",
+            "schema": {
+              "example": 2023,
+              "type": "number"
+            }
+          },
+          {
+            "name": "budgetType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "balance_sheet",
+                "profit_and_loss"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The prefilled budget entries have been successfully retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetPrefillResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Budgets"
+        ]
+      }
+    },
+    "/api/budgets/accounts": {
+      "get": {
+        "operationId": "BudgetsController_getBudgetAccounts",
+        "summary": "Retrieves accounts grouped for the budget form.",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "Bearer bc_1234567890abcdef"
+            }
+          },
+          {
+            "name": "organization-id",
+            "in": "header",
+            "description": "Required if Authorization is a JWT token. The organization ID to operate within.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "budgetId",
+            "required": false,
+            "in": "query",
+            "description": "Budget ID used to retain inactive accounts with saved entries.",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetAccountsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The budget was not found."
+          }
+        },
+        "tags": [
+          "Budgets"
+        ]
+      }
+    },
     "/api/credit-notes": {
       "post": {
         "operationId": "CreditNotesController_createCreditNote",
@@ -16722,6 +16860,54 @@
         ]
       }
     },
+    "/api/banking/rules/order": {
+      "put": {
+        "operationId": "BankRulesController_reorderBankRules",
+        "summary": "Updates the matching priority of bank rules.",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "description": "Value must be 'Bearer <token>' where <token> is an API key prefixed with 'bc_' or a JWT token.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "Bearer bc_1234567890abcdef"
+            }
+          },
+          {
+            "name": "organization-id",
+            "in": "header",
+            "description": "Required if Authorization is a JWT token. The organization ID to operate within.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBankRulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The bank rule order was saved."
+          },
+          "409": {
+            "description": "The list of bank rules changed."
+          }
+        },
+        "tags": [
+          "Bank Rules"
+        ]
+      }
+    },
     "/api/banking/rules/{id}": {
       "put": {
         "operationId": "BankRulesController_editBankRule",
@@ -17384,6 +17570,56 @@
             "schema": {
               "example": 1000,
               "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number (1-based), enables pagination",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Number of items per page, enables pagination",
+            "schema": {
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "columnSortBy",
+            "required": false,
+            "in": "query",
+            "description": "Column to sort by",
+            "schema": {
+              "example": "period",
+              "enum": [
+                "reconciled_at",
+                "period",
+                "ending_balance",
+                "status"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "required": false,
+            "in": "query",
+            "description": "Sort order (asc/desc)",
+            "schema": {
+              "example": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -25340,15 +25576,43 @@
             }
           },
           {
-            "name": "accountsIds",
+            "name": "showDifference",
             "required": false,
             "in": "query",
-            "description": "Array of account IDs to include",
+            "description": "Whether to display the difference amount column",
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "showDifferencePercentage",
+            "required": false,
+            "in": "query",
+            "description": "Whether to display the difference percentage column",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "budgetAccounts",
+            "required": false,
+            "in": "query",
+            "description": "Include accounts in the selected budget",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "noneTransactions",
+            "required": false,
+            "in": "query",
+            "description": "Include accounts with actual transactions. When both account filters are true, include accounts that match either filter.",
+            "schema": {
+              "default": false,
+              "type": "boolean"
             }
           },
           {
@@ -25405,10 +25669,10 @@
                             "formattedBudget": "$150,000.00",
                             "actual": 159000,
                             "formattedActual": "$159,000.00",
-                            "variance": 9000,
-                            "formattedVariance": "$9,000.00",
-                            "percentage": 0.06,
-                            "formattedPercentage": "%6.00"
+                            "difference": 9000,
+                            "formattedDifference": "$9,000.00",
+                            "differencePercentage": 0.06,
+                            "formattedDifferencePercentage": "%6.00"
                           }
                         ],
                         "total": {
@@ -25416,10 +25680,10 @@
                           "formattedBudget": "$150,000.00",
                           "actual": 159000,
                           "formattedActual": "$159,000.00",
-                          "variance": 9000,
-                          "formattedVariance": "$9,000.00",
-                          "percentage": 0.06,
-                          "formattedPercentage": "%6.00"
+                          "difference": 9000,
+                          "formattedDifference": "$9,000.00",
+                          "differencePercentage": 0.06,
+                          "formattedDifferencePercentage": "%6.00"
                         }
                       }
                     ],
@@ -25430,10 +25694,10 @@
                         "formattedBudget": "$150,000.00",
                         "actual": 159000,
                         "formattedActual": "$159,000.00",
-                        "variance": 9000,
-                        "formattedVariance": "$9,000.00",
-                        "percentage": 0.06,
-                        "formattedPercentage": "%6.00"
+                        "difference": 9000,
+                        "formattedDifference": "$9,000.00",
+                        "differencePercentage": 0.06,
+                        "formattedDifferencePercentage": "%6.00"
                       }
                     }
                   },
@@ -25441,7 +25705,9 @@
                     "budgetId": 1,
                     "fromDate": "2024-01-01",
                     "toDate": "2024-12-31",
-                    "displayColumnsBy": "month"
+                    "displayColumnsBy": "month",
+                    "showDifference": true,
+                    "showDifferencePercentage": true
                   },
                   "meta": {
                     "organizationName": "Bigcapital, Inc.",
@@ -41603,6 +41869,15 @@
             "description": "Budget name",
             "example": "Annual budget 2024"
           },
+          "budgetType": {
+            "type": "string",
+            "description": "Budget type. Null for legacy budgets with both account groups.",
+            "enum": [
+              "balance_sheet",
+              "profit_and_loss"
+            ],
+            "nullable": true
+          },
           "description": {
             "type": "string",
             "description": "Budget description",
@@ -41646,11 +41921,70 @@
         "required": [
           "id",
           "name",
+          "budgetType",
           "fromDate",
           "toDate",
           "formattedFromDate",
           "formattedToDate",
           "formattedCreatedAt",
+          "entries"
+        ]
+      },
+      "BudgetPrefillEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "number",
+            "description": "Account ID",
+            "example": 1
+          },
+          "date": {
+            "type": "string",
+            "description": "Target budget month date (the first day of the month)",
+            "example": "2024-01-01"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Actual amount",
+            "example": 1000
+          }
+        },
+        "required": [
+          "accountId",
+          "date",
+          "amount"
+        ]
+      },
+      "BudgetPrefillResponseDto": {
+        "type": "object",
+        "properties": {
+          "sourceYear": {
+            "type": "number",
+            "description": "The year the actual amounts were sourced from",
+            "example": 2023
+          },
+          "fromDate": {
+            "type": "string",
+            "description": "Budget start date",
+            "example": "2024-01-01"
+          },
+          "toDate": {
+            "type": "string",
+            "description": "Budget end date",
+            "example": "2024-12-31"
+          },
+          "entries": {
+            "description": "The budget entries prefilled from the actual amounts",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetPrefillEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "sourceYear",
+          "fromDate",
+          "toDate",
           "entries"
         ]
       },
@@ -41701,6 +42035,14 @@
             "items": {
               "$ref": "#/components/schemas/BudgetEntryDto"
             }
+          },
+          "budgetType": {
+            "type": "string",
+            "enum": [
+              "balance_sheet",
+              "profit_and_loss"
+            ],
+            "default": "profit_and_loss"
           }
         },
         "required": [
@@ -41764,6 +42106,84 @@
         },
         "required": [
           "ids"
+        ]
+      },
+      "BudgetAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "code": {
+            "type": "string"
+          },
+          "accountTypeLabel": {
+            "type": "string"
+          },
+          "rootType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "accountTypeLabel",
+          "rootType"
+        ]
+      },
+      "BudgetAccountTreeRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "account:12"
+          },
+          "name": {
+            "type": "string"
+          },
+          "account": {
+            "$ref": "#/components/schemas/BudgetAccountDto"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAccountTreeRowDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "children"
+        ]
+      },
+      "BudgetAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "balanceSheet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAccountTreeRowDto"
+            }
+          },
+          "profitAndLoss": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAccountTreeRowDto"
+            }
+          },
+          "unclassifiedAccounts": {
+            "description": "Accounts available only to legacy mixed budgets.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetAccountTreeRowDto"
+            }
+          }
+        },
+        "required": [
+          "balanceSheet",
+          "profitAndLoss",
+          "unclassifiedAccounts"
         ]
       },
       "CreditNoteHtmlContentResponseDto": {
@@ -45334,7 +45754,6 @@
         },
         "required": [
           "name",
-          "order",
           "applyIfAccountId",
           "applyIfTransactionType",
           "conditionsType",
@@ -45343,6 +45762,26 @@
           "assignAccountId",
           "assignPayee",
           "assignMemo"
+        ]
+      },
+      "ReorderBankRulesDto": {
+        "type": "object",
+        "properties": {
+          "ruleIds": {
+            "description": "All bank rule IDs in descending priority.",
+            "example": [
+              3,
+              1,
+              2
+            ],
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "ruleIds"
         ]
       },
       "EditBankRuleDto": {
@@ -45410,7 +45849,6 @@
         },
         "required": [
           "name",
-          "order",
           "applyIfAccountId",
           "applyIfTransactionType",
           "conditionsType",
@@ -45840,6 +46278,28 @@
           "updatedAt"
         ]
       },
+      "BankReconciliationsPaginationDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
       "BankReconciliationListMetaDto": {
         "type": "object",
         "properties": {
@@ -45933,12 +46393,16 @@
               "$ref": "#/components/schemas/BankReconciliationResponseDto"
             }
           },
+          "pagination": {
+            "$ref": "#/components/schemas/BankReconciliationsPaginationDto"
+          },
           "meta": {
             "$ref": "#/components/schemas/BankReconciliationListMetaDto"
           }
         },
         "required": [
           "data",
+          "pagination",
           "meta"
         ]
       },
@@ -52812,24 +53276,24 @@
             "description": "Formatted actual amount",
             "example": "$800.00"
           },
-          "variance": {
+          "difference": {
             "type": "number",
-            "description": "Variance amount (actual - budget)",
+            "description": "Difference amount (actual - budget)",
             "example": 9000
           },
-          "formattedVariance": {
+          "formattedDifference": {
             "type": "string",
-            "description": "Formatted variance amount",
+            "description": "Formatted difference amount",
             "example": "$9,000.00"
           },
-          "percentage": {
+          "differencePercentage": {
             "type": "number",
-            "description": "Variance percentage of the budget",
+            "description": "Difference percentage of the budget",
             "example": 0.06
           },
-          "formattedPercentage": {
+          "formattedDifferencePercentage": {
             "type": "string",
-            "description": "Formatted variance percentage",
+            "description": "Formatted difference percentage",
             "example": "%6.00"
           }
         },
@@ -52838,10 +53302,10 @@
           "formattedBudget",
           "actual",
           "formattedActual",
-          "variance",
-          "formattedVariance",
-          "percentage",
-          "formattedPercentage"
+          "difference",
+          "formattedDifference",
+          "differencePercentage",
+          "formattedDifferencePercentage"
         ]
       },
       "BudgetVsActualAccountRowDto": {
@@ -52892,6 +53356,60 @@
           "total"
         ]
       },
+      "BudgetVsActualStatementRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Statement row identifier"
+          },
+          "name": {
+            "type": "string",
+            "description": "Statement row label"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "SECTION",
+              "TOTAL"
+            ]
+          },
+          "accountId": {
+            "type": "number",
+            "description": "Account ID for account rows"
+          },
+          "cells": {
+            "description": "Period cells",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualCellDto"
+            }
+          },
+          "total": {
+            "description": "Total cell",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BudgetVsActualCellDto"
+              }
+            ]
+          },
+          "children": {
+            "description": "Child statement rows",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualStatementRowDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nodeType",
+          "cells",
+          "total"
+        ]
+      },
       "BudgetVsActualReportDataDto": {
         "type": "object",
         "properties": {
@@ -52912,6 +53430,13 @@
           "totals": {
             "type": "object",
             "description": "The report totals"
+          },
+          "rows": {
+            "description": "Statement hierarchy for Profit & Loss and Balance Sheet budgets",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetVsActualStatementRowDto"
+            }
           }
         },
         "required": [
@@ -52947,8 +53472,12 @@
         "type": "object",
         "properties": {
           "table": {
-            "type": "object",
-            "description": "The report table columns and rows"
+            "description": "The report table columns and rows",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FinancialTableDataDto"
+              }
+            ]
           },
           "query": {
             "type": "object",
