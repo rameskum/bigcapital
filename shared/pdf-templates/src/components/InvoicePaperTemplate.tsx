@@ -159,6 +159,14 @@ const detailLabel = {
   textAlign: 'right' as const,
 };
 const amountDue = { background: '#f1f3f4' };
+// The weight of the seller's name, which the server wraps in <strong>.
+const NAME_WEIGHT = 600;
+// The customer address arrives as HTML lines; the first is the display name.
+const boldFirstLine = (html: string) =>
+  html.replace(
+    /^[\s\S]*?(?=<br\s*\/?>|$)/i,
+    `<strong style="font-weight: ${NAME_WEIGHT}">$&</strong>`,
+  );
 
 export function InvoicePaperTemplate({
   // # Colors
@@ -293,7 +301,11 @@ export function InvoicePaperTemplate({
                 <Box color={'#888'} textTransform={'uppercase'}>
                   {billedToLabel}
                 </Box>
-                <Box dangerouslySetInnerHTML={{ __html: customerAddress }} />
+                <Box
+                  dangerouslySetInnerHTML={{
+                    __html: boldFirstLine(customerAddress),
+                  }}
+                />
               </>
             )}
           </Box>
@@ -342,7 +354,7 @@ export function InvoicePaperTemplate({
                   label: lineItemLabel,
                   accessor: (data) => (
                     <Stack spacing={2}>
-                      <Text>{data.item}</Text>
+                      <Text fontWeight={NAME_WEIGHT}>{data.item}</Text>
                       <Text color={'#5f6b7c'} fontSize={12}>
                         {data.description}
                       </Text>

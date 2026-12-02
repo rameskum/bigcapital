@@ -17,8 +17,8 @@ This fork carries a few small patches on top of an upstream BigCapital release: 
 
 - A header band: the logo on the left, `INVOICE` over the company block on the right.
 - A full-width rule.
-- Bill To on the left, the invoice details box on the right (number, date, payment due, a shaded Amount Due row).
-- The items table, with a header band in the template's primary colour across the full page width.
+- Bill To on the left, with the customer's name in the same bold as the company's, the invoice details box on the right (number, date, payment due, a shaded Amount Due row).
+- The items table, with a header band in the template's primary colour across the full page width, and bold item names.
 - The totals, then the notes.
 - A 28px side margin (Wave's 21.5pt) instead of 30px, and a solid top bar in place of the inset shadow, which left a hairline down both edges of the page.
 
