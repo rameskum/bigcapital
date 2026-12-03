@@ -8407,6 +8407,11 @@ export interface components {
              * @example $118.00
              */
             totalFormatted?: string;
+            /**
+             * @description Formatted line amount (quantity * rate - discount), without adding exclusive tax
+             * @example $98.00
+             */
+            lineAmountFormatted?: string;
         };
         SaleInvoiceTaxEntryDto: {
             /**
@@ -10128,6 +10133,8 @@ export interface components {
             total: number;
             /** @description Formatted total */
             totalFormatted: string;
+            /** @description Formatted line amount (quantity * rate - discount), without adding exclusive tax */
+            lineAmountFormatted: string;
         };
         PaymentLinkTaxEntryDto: {
             /** @description Tax name */
@@ -13413,6 +13420,11 @@ export interface components {
              * @example $118.00
              */
             totalFormatted?: string;
+            /**
+             * @description Formatted line amount (quantity * rate - discount), without adding exclusive tax
+             * @example $98.00
+             */
+            lineAmountFormatted?: string;
             /**
              * @description Flag indicating whether the entry contributes to landed cost
              * @example true

@@ -179,6 +179,7 @@ class GetInvoicePaymentLinkEntryMetaTransformer extends ItemEntryTransformer {
       'rateFormatted',
       'total',
       'totalFormatted',
+      'lineAmountFormatted',
       'itemName',
       'description',
     ];

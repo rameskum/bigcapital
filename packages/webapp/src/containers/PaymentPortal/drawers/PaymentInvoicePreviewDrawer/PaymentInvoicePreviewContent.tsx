@@ -33,7 +33,7 @@ export function PaymentInvoicePreviewContent() {
               description: entry.description,
               quantity: entry.quantityFormatted,
               rate: entry.rateFormatted,
-              total: entry.totalFormatted,
+              total: entry.lineAmountFormatted,
             }))}
             taxes={sharableLinkMeta?.taxes?.map((tax) => ({
               label: tax.name,

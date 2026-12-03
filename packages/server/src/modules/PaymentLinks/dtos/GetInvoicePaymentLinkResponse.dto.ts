@@ -61,6 +61,12 @@ export class PaymentLinkEntryDto {
 
   @ApiProperty({ description: 'Formatted total' })
   totalFormatted: string;
+
+  @ApiProperty({
+    description:
+      'Formatted line amount (quantity * rate - discount), without adding exclusive tax',
+  })
+  lineAmountFormatted: string;
 }
 
 export class PaymentLinkTaxEntryDto {

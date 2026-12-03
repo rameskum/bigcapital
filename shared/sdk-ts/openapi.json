@@ -33384,6 +33384,11 @@
             "type": "string",
             "description": "Formatted total of the item entry",
             "example": "$118.00"
+          },
+          "lineAmountFormatted": {
+            "type": "string",
+            "description": "Formatted line amount (quantity * rate - discount), without adding exclusive tax",
+            "example": "$98.00"
           }
         },
         "required": [
@@ -36051,6 +36056,10 @@
           "totalFormatted": {
             "type": "string",
             "description": "Formatted total"
+          },
+          "lineAmountFormatted": {
+            "type": "string",
+            "description": "Formatted line amount (quantity * rate - discount), without adding exclusive tax"
           }
         },
         "required": [
@@ -36061,7 +36070,8 @@
           "rate",
           "rateFormatted",
           "total",
-          "totalFormatted"
+          "totalFormatted",
+          "lineAmountFormatted"
         ]
       },
       "PaymentLinkTaxEntryDto": {
@@ -41067,6 +41077,11 @@
             "type": "string",
             "description": "Formatted total of the item entry",
             "example": "$118.00"
+          },
+          "lineAmountFormatted": {
+            "type": "string",
+            "description": "Formatted line amount (quantity * rate - discount), without adding exclusive tax",
+            "example": "$98.00"
           },
           "landedCost": {
             "type": "boolean",
