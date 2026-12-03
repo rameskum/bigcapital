@@ -127,7 +127,7 @@ export function PaymentPortal() {
 
             {sharableLinkMeta?.taxes?.map((tax, key) => (
               <Group key={key} position={'apart'} className={styles.totalItem}>
-                <Text>{tax?.name}</Text>
+                <Text>{tax?.label}</Text>
                 <Text>{tax?.taxRateAmountFormatted}</Text>
               </Group>
             ))}

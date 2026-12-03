@@ -33419,6 +33419,11 @@
             "description": "The name of the tax rate",
             "example": "VAT"
           },
+          "label": {
+            "type": "string",
+            "description": "The tax line label, name and rate",
+            "example": "VAT (15%)"
+          },
           "taxRateCode": {
             "type": "string",
             "description": "The code of the tax rate",
@@ -33448,6 +33453,7 @@
         "required": [
           "id",
           "name",
+          "label",
           "taxRateCode",
           "taxRate",
           "taxRateId",
@@ -36081,6 +36087,10 @@
             "type": "string",
             "description": "Tax name"
           },
+          "label": {
+            "type": "string",
+            "description": "Tax line label, name and rate, e.g. \"HST (13%)\""
+          },
           "taxRateAmount": {
             "type": "number",
             "description": "Tax rate amount"
@@ -36096,6 +36106,7 @@
         },
         "required": [
           "name",
+          "label",
           "taxRateAmount",
           "taxRateAmountFormatted",
           "taxRateCode"

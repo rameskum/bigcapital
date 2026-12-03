@@ -2,6 +2,7 @@ import { Transformer } from '@/modules/Transformer/Transformer';
 import {
   getExlusiveTaxAmount,
   getInclusiveTaxAmount,
+  getTaxRateLabel,
 } from '../../TaxRates/utils';
 
 export class SaleInvoiceTaxEntryTransformer extends Transformer {
@@ -13,6 +14,7 @@ export class SaleInvoiceTaxEntryTransformer extends Transformer {
     return [
       'id',
       'name',
+      'label',
       'taxRateCode',
       'taxRate',
       'taxRateId',
@@ -54,6 +56,15 @@ export class SaleInvoiceTaxEntryTransformer extends Transformer {
    */
   protected name = (taxEntry) => {
     return taxEntry.taxRate.name;
+  };
+
+  /**
+   * Retrieve the printed label of the tax line, name and rate, e.g. "HST (13%)".
+   * @param taxEntry
+   * @returns {string}
+   */
+  protected label = (taxEntry) => {
+    return getTaxRateLabel(this.name(taxEntry), this.taxRate(taxEntry));
   };
 
   /**

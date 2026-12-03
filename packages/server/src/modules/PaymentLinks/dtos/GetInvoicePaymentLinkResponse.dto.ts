@@ -73,6 +73,11 @@ export class PaymentLinkTaxEntryDto {
   @ApiProperty({ description: 'Tax name' })
   name: string;
 
+  @ApiProperty({
+    description: 'Tax line label, name and rate, e.g. "HST (13%)"',
+  })
+  label: string;
+
   @ApiProperty({ description: 'Tax rate amount' })
   taxRateAmount: number;
 

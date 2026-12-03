@@ -204,7 +204,13 @@ class GetInvoicePaymentLinkTaxEntryTransformer extends SaleInvoiceTaxEntryTransf
    * @returns {Array}
    */
   public includeAttributes = (): string[] => {
-    return ['name', 'taxRateCode', 'taxRateAmount', 'taxRateAmountFormatted'];
+    return [
+      'name',
+      'label',
+      'taxRateCode',
+      'taxRateAmount',
+      'taxRateAmountFormatted',
+    ];
   };
 }
 

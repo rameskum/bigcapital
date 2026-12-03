@@ -36,7 +36,7 @@ export function PaymentInvoicePreviewContent() {
               total: entry.lineAmountFormatted,
             }))}
             taxes={sharableLinkMeta?.taxes?.map((tax) => ({
-              label: tax.name,
+              label: tax.label,
               amount: tax.taxRateAmountFormatted,
             }))}
             companyAddress={

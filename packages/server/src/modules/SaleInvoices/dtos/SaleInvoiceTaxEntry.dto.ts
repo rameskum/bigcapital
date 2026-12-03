@@ -14,6 +14,12 @@ export class SaleInvoiceTaxEntryDto {
   name: string;
 
   @ApiProperty({
+    description: 'The tax line label, name and rate',
+    example: 'VAT (15%)',
+  })
+  label: string;
+
+  @ApiProperty({
     description: 'The code of the tax rate',
     example: 'VAT-15',
   })

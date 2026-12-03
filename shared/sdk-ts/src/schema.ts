@@ -8425,6 +8425,11 @@ export interface components {
              */
             name: string;
             /**
+             * @description The tax line label, name and rate
+             * @example VAT (15%)
+             */
+            label: string;
+            /**
              * @description The code of the tax rate
              * @example VAT-15
              */
@@ -10139,6 +10144,8 @@ export interface components {
         PaymentLinkTaxEntryDto: {
             /** @description Tax name */
             name: string;
+            /** @description Tax line label, name and rate, e.g. "HST (13%)" */
+            label: string;
             /** @description Tax rate amount */
             taxRateAmount: number;
             /** @description Formatted tax rate amount */

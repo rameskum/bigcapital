@@ -41,7 +41,7 @@ export const transformInvoiceToPdfTemplate = (
       total: entry.lineAmountFormatted,
     })),
     taxes: invoice.taxes.map((tax) => ({
-      label: tax.name,
+      label: tax.label,
       amount: tax.taxRateAmountFormatted,
     })),
     discount: invoice.discountAmountFormatted,
