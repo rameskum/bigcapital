@@ -1,8 +1,8 @@
 # Wave invoice fork
 
-This fork carries a few small patches on top of an upstream BigCapital release: the invoice PDF looks like a Wave invoice, sales PDFs print line amounts before tax, and the edit forms show the right totals. It also publishes server and webapp images with those patches to Docker Hub.
+This fork carries a few small patches on top of an upstream BigCapital release: the invoice PDF looks like a Wave invoice, sales PDFs print line amounts before tax, invoice tax lines show their rate, and the edit forms show the right totals. It also publishes server and webapp images with those patches to Docker Hub.
 
-- `wave-invoice-base` is the upstream release tag, unchanged (now `v0.25.50`).
+- `wave-invoice-base` is the upstream release tag, unchanged (now `v0.25.52`).
 - `wave-invoice` is that tag plus the commits below. It is long-lived: a new upstream release is a rebase.
 
 **Never use GitHub's "Sync fork" on `wave-invoice`.** It merges unreleased upstream `develop`, database migrations included, into the branch, while the images keep the release's version in their tags. Move to a new BigCapital release only by [rebasing onto its tag](#rebase-onto-a-new-upstream-release).
@@ -30,9 +30,15 @@ The webapp bundles the same templates for the preview on the invoice customizati
 
 ### Server: PDF line amounts before tax
 
-Upstream prints `ItemEntry.total`, which includes exclusive tax, as the line total of invoice, receipt, estimate and credit note PDFs, so the lines do not add up to the Subtotal. The patch adds `lineAmountFormatted` (quantity x rate - line discount) to `ItemEntry.transformer.ts` and prints it from the four `utils.ts` files of those modules. Emails and the payment link page are unchanged.
+Upstream prints `ItemEntry.total`, which includes exclusive tax, as the line total of invoice, receipt, estimate and credit note PDFs, so the lines do not add up to the Subtotal ([upstream issue 1772](https://github.com/bigcapitalhq/bigcapital/issues/1772)). The patch adds `lineAmountFormatted` (quantity x rate - line discount) to `ItemEntry.transformer.ts` and prints it from the four `utils.ts` files of those modules. The payment link's invoice preview, which renders the same invoice template in the browser, prints it too. Emails are unchanged.
 
 **Drop this patch** if upstream fixes it.
+
+### Server: tax rate on invoice tax lines
+
+Upstream labels an invoice's tax lines with the tax name only (`HST`). The patch adds a `label` with the rate, `HST (13%)`, to `SaleInvoiceTaxEntry.transformer.ts`, built by `getTaxRateLabel` in `TaxRates/utils.ts`. The rate drops needless trailing zeros: 13 prints as `13%`, 4.7 as `4.7%`. The invoice PDF and the payment link page and preview print it. Receipts, estimates and credit notes have no tax lines.
+
+The patch adds `label` to the invoice and payment link API responses, so `shared/sdk-ts` (`openapi.json`, `src/schema.ts`) is regenerated with `pnpm run generate:sdk-types`. The export boots the server without a database, but it needs any `APP_JWT_SECRET` and `S3_BUCKET` in the environment, or it exits 1 without a message. When rebasing, resolve conflicts in those two files by regenerating them, not by hand.
 
 ### Webapp: edit form totals
 
@@ -45,7 +51,7 @@ The commits that add this file and `.github/workflows/publish-wave-image.yml` ar
 ## Rebase onto a new upstream release
 
 ```sh
-OLD=v0.25.50 NEW=vX.Y.Z
+OLD=v0.25.52 NEW=vX.Y.Z
 git fetch upstream tag "$NEW"
 git push origin "$NEW"                          # the workflow names the image after this tag
 git rebase --onto "$NEW" "$OLD" wave-invoice    # replay the fork's commits; fix any conflicts
@@ -69,7 +75,7 @@ Open `invoice.html` in a browser. It should show the Wave layout described above
 
 The images are `<DOCKERHUB_USERNAME>/bigcapital-server` and `<DOCKERHUB_USERNAME>/bigcapital-webapp`, each with two tags per build:
 
-- `<upstream-version>-wave`, for example `v0.25.50-wave`. This tag moves to the latest build of that release.
+- `<upstream-version>-wave`, for example `v0.25.52-wave`. This tag moves to the latest build of that release.
 - `<upstream-version>-wave-<shortsha>`, which names one commit of `wave-invoice` and never moves.
 
 Deployments should pin the digest, and take the server and webapp from the same commit.
